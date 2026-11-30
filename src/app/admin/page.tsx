@@ -331,6 +331,8 @@ function AdminDashboardContent() {
           <span className="text-xs text-zinc-400">Updated Real-Time</span>
         </div>
 
+        {resetMessage && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">{resetMessage}</p>}
+        {resetError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-xs font-semibold text-red-700 dark:bg-red-500/10 dark:text-red-400">{resetError}</p>}
         {loading ? (
           <div className="h-32 bg-zinc-100 dark:bg-zinc-900 rounded-2xl animate-pulse"></div>
         ) : (
@@ -343,45 +345,28 @@ function AdminDashboardContent() {
                   <th className="pb-3 px-3">Current Balance</th>
                   <th className="pb-3 px-3">Pending / Failed</th>
                   <th className="pb-3 px-3">Last Updated</th>
+                  <th className="pb-3 px-3">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/60">
-                <tr className="hover:bg-zinc-50 dark:hover:bg-zinc-900/40 transition-colors">
-                  <td className="py-4 px-3 font-bold font-mono text-zinc-900 dark:text-white">{DEVICE_ID}</td>
-                  <td className="py-4 px-3">
-                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
-                      isOnline
-                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/20'
-                        : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700'
-                    }`}>
-                      <span className={`w-1.5 h-1.5 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-zinc-400'}`}></span>
-                      {deviceData?.status || 'OFFLINE'}
-                    </span>
-                  </td>
-                  <td className="py-4 px-3 font-bold text-emerald-600 dark:text-emerald-400">
-                    {Number(deviceData?.balance || 0).toFixed(2)} kWh
-                  </td>
-                  <td className="py-4 px-3">
-                    <div className="flex items-center gap-1.5">
-                      {pendingCount > 0 && (
-                        <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400 border border-amber-200 text-[10px] font-semibold">
-                          {pendingCount} Pending
-                        </span>
-                      )}
-                      {failedCount > 0 && (
-                        <span className="px-2 py-0.5 rounded-md bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-400 border border-red-200 text-[10px] font-semibold">
-                          {failedCount} Failed
-                        </span>
-                      )}
-                      {pendingCount === 0 && failedCount === 0 && (
-                        <span className="text-zinc-400">All Confirmed ✓</span>
-                      )}
-                    </div>
-                  </td>
-                  <td className="py-4 px-3 text-zinc-500">
-                    {deviceData?.lastUpdated ? new Date(deviceData.lastUpdated).toLocaleTimeString() : 'N/A'}
-                  </td>
-                </tr>
+                {registryDevices.map((meter: any) => {
+                  const online = meter.status === 'ONLINE';
+                  return (
+                    <tr key={meter.deviceId} className="hover:bg-zinc-50 dark:hover:bg-zinc-900/40 transition-colors">
+                      <td className="py-4 px-3 font-bold font-mono text-zinc-900 dark:text-white">{meter.deviceId}</td>
+                      <td className="py-4 px-3">{meter.status}</td>
+                      <td className="py-4 px-3 font-bold text-emerald-600 dark:text-emerald-400">{Number(meter.balance || 0).toFixed(2)} kWh</td>
+                      <td className="py-4 px-3 text-zinc-500">{meter.deviceId === DEVICE_ID ? pendingCount + " Pending / " + failedCount + " Failed" : "—"}</td>
+                      <td className="py-4 px-3 text-zinc-500">{meter.lastUpdated ? new Date(meter.lastUpdated).toLocaleString() : "N/A"}</td>
+                      <td className="py-4 px-3">
+                        <button type="button" onClick={() => handleAdminResetBalance(meter.deviceId, meter.balance)} disabled={!online || resettingDeviceId === meter.deviceId} className="rounded-lg border border-red-200 px-3 py-2 text-[11px] font-bold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-red-500/30 dark:text-red-400 dark:hover:bg-red-500/10">
+                          {resettingDeviceId === meter.deviceId ? "Resetting…" : "Reset balance"}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {registryDevices.length === 0 && <tr><td colSpan={6} className="py-8 text-center text-zinc-500">No registered meters found.</td></tr>}
               </tbody>
             </table>
           </div>

@@ -8,6 +8,11 @@ import AdminRoute from '@/components/auth/AdminRoute';
 
 function AdminDashboardContent() {
   const [deviceData, setDeviceData] = useState<DeviceResponse | null>(null);
+  const [registryDevices, setRegistryDevices] = useState<any[]>([]);
+  const [resettingDeviceId, setResettingDeviceId] = useState('');
+  const [resetMessage, setResetMessage] = useState('');
+  const [resetError, setResetError] = useState('');
+  const [apiKeyCopied, setApiKeyCopied] = useState(false);
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [provisionDeviceId, setProvisionDeviceId] = useState('');
@@ -35,10 +40,9 @@ function AdminDashboardContent() {
     if (!isPolling && !deviceData) setLoading(true);
     if (isPolling) setIsRefreshing(true);
     try {
-      const res = await devicesApi.getPlatformDevice(DEVICE_ID);
-      if (res.success) {
-        setDeviceData(res);
-      }
+      const [res, registry] = await Promise.all([devicesApi.getPlatformDevice(DEVICE_ID), devicesApi.getPlatformDevices()]);
+      if (res.success) setDeviceData(res);
+      if (registry.success) setRegistryDevices(registry.devices);
     } catch (err) {
       console.error('Error fetching admin data:', err);
     } finally {
@@ -121,6 +125,23 @@ function AdminDashboardContent() {
     } catch (error: any) { setRecoveryError(error.message || 'Unable to recover the activated meter.'); }
     finally { setRecoveringMeter(false); }
   };
+  const handleAdminResetBalance = async (deviceId: string, currentBalance: number) => {
+    if (!window.confirm('Reset ' + deviceId + ' from ' + Number(currentBalance || 0).toFixed(3) + ' kWh to 0 kWh? The meter must be online.')) return;
+    setResettingDeviceId(deviceId); setResetMessage(''); setResetError('');
+    try {
+      await devicesApi.adminResetBalance(deviceId);
+      setResetMessage(deviceId + ': reset requested. The meter will apply zero on its next heartbeat.');
+      setRegistryDevices((items) => items.map((meter) => meter.deviceId === deviceId ? { ...meter, balance: 0 } : meter));
+      if (deviceId === DEVICE_ID) setDeviceData((current) => current ? { ...current, balance: 0 } : current);
+    } catch (error: any) { setResetError(error?.message || ('Unable to reset ' + deviceId + '.')); }
+    finally { setResettingDeviceId(''); }
+  };
+
+  const handleCopyApiKey = async () => {
+    try { await navigator.clipboard.writeText(deviceApiKey); setApiKeyCopied(true); window.setTimeout(() => setApiKeyCopied(false), 2000); }
+    catch { setApiKeyMessage('Copy failed. Select the key and copy it manually.'); }
+  };
+
   const handleRotateDeviceApiKey = async () => {
     if (!window.confirm('Rotate the API key for DEVICE-001? The currently flashed firmware will stop authenticating until you update its local DeviceConfig.h and reflash it.')) return;
     setRotatingApiKey(true);
@@ -190,7 +211,7 @@ function AdminDashboardContent() {
           <div className="mt-4 rounded-xl border border-amber-300 bg-white p-3 dark:border-amber-500/30 dark:bg-zinc-950">
             <p className="text-xs font-bold text-red-600 dark:text-red-400">Copy this key now. It will not be shown again.</p>
             <code className="mt-2 block break-all rounded-lg bg-zinc-100 p-3 text-xs text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100">{deviceApiKey}</code>
-            <button type="button" onClick={() => navigator.clipboard.writeText(deviceApiKey)} className="mt-3 rounded-lg border border-zinc-300 px-3 py-2 text-xs font-semibold dark:border-zinc-700">Copy key</button>
+            <button type="button" onClick={handleCopyApiKey} className="mt-3 rounded-lg border border-zinc-300 px-3 py-2 text-xs font-semibold dark:border-zinc-700">{apiKeyCopied ? "Copied!" : "Copy key"}</button>
             <p className="mt-2 text-xs text-zinc-500">Paste it into the local <code>DeviceConfig.h</code> as <code>PAYGO_DEVICE_API_KEY</code>, then reflash the ESP32. Do not commit or share that file.</p>
           </div>
         )}

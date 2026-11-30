@@ -50,6 +50,16 @@ export const devicesApi = {
       { method: 'POST', requireAuth: true, body: JSON.stringify({}) }
     ),
 
+  getPlatformDevices: async () => apiClient<{ success: boolean; devices: Array<{
+    deviceId: string; balance: number; status: 'ONLINE' | 'OFFLINE';
+    assignmentStatus: string | null; meterPurpose: string | null; lastSeenAt: string | null; lastUpdated: string | null;
+  }> }>('/api/devices/registry', { method: 'GET', requireAuth: true }),
+
+  adminResetBalance: async (deviceId: string) => apiClient<{
+    success: boolean; deviceId: string; balance: number; previousBalance: number; message: string;
+  }>(`/api/devices/${encodeURIComponent(deviceId)}/reset-balance`, {
+    method: 'POST', requireAuth: true, body: JSON.stringify({})
+  }),
   getPlatformDevice: async (deviceId: string) =>
     apiClient<DeviceResponse>(`/api/devices/${encodeURIComponent(deviceId)}`, { method: 'GET', requireAuth: true }),
 

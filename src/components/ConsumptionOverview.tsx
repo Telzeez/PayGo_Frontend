@@ -72,6 +72,37 @@ export function ConsumptionOverview({ deviceId }: { deviceId: string }) {
 
   const total = chart.reduce((sum, item) => sum + item.value, 0);
   const max = Math.max(...chart.map((item) => item.value), 0.1);
+
+  const exportConsumption = () => {
+    if (!points.length || loading || error) return;
+
+    const rows = [
+      ['Meter ID', deviceId],
+      ['Reporting period', period],
+      ['Date', 'Energy consumed (kWh)'],
+      ...points.map((point) => [
+        new Date(point.date).toISOString(),
+        Number(point.kwhConsumed || 0).toFixed(4),
+      ]),
+      [],
+      ['Total energy consumed (kWh)', total.toFixed(4)],
+    ];
+    const csv = '\\uFEFF' + rows
+      .map((row) => row.map((value) => {
+        const escaped = String(value ?? '').replace(/"/g, '""');
+        return `"${escaped}"`;
+      }).join(','))
+      .join('\\r\\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `paygo-${deviceId}-${period}-consumption.csv`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  };
   const barWidth = 100 / chart.length;
 
   return (
@@ -81,7 +112,8 @@ export function ConsumptionOverview({ deviceId }: { deviceId: string }) {
           <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">Energy consumption</h3>
           <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">How much energy your meter has used</p>
         </div>
-        <div className="flex rounded-xl bg-zinc-100 dark:bg-zinc-900 p-1" role="group" aria-label="Consumption period">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex rounded-xl bg-zinc-100 dark:bg-zinc-900 p-1" role="group" aria-label="Consumption period">
           {PERIODS.map((item) => (
             <button key={item.value} type="button" onClick={() => setPeriod(item.value)}
               aria-pressed={period === item.value}
@@ -89,6 +121,19 @@ export function ConsumptionOverview({ deviceId }: { deviceId: string }) {
               {item.label}
             </button>
           ))}
+          </div>
+          <button
+            type="button"
+            onClick={exportConsumption}
+            disabled={loading || Boolean(error) || points.length === 0}
+            className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-40"
+            aria-label="Export consumption as CSV"
+          >
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="h-4 w-4">
+              <path d="M10 2.75v9.5m0 0 3.5-3.5M10 12.25l-3.5-3.5M3.75 13.25v2A1.75 1.75 0 0 0 5.5 17h9a1.75 1.75 0 0 0 1.75-1.75v-2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            Export CSV
+          </button>
         </div>
       </div>
 

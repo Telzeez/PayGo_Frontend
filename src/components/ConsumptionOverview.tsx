@@ -87,12 +87,12 @@ export function ConsumptionOverview({ deviceId }: { deviceId: string }) {
       [],
       ['Total energy consumed (kWh)', total.toFixed(4)],
     ];
-    const csv = '\\uFEFF' + rows
+    const csv = '\uFEFF' + rows
       .map((row) => row.map((value) => {
         const escaped = String(value ?? '').replace(/"/g, '""');
         return `"${escaped}"`;
       }).join(','))
-      .join('\\r\\n');
+      .join('\r\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
